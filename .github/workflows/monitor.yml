@@ -1,0 +1,32 @@
+name: UR monitor
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'monitor.py'
+      - 'test_monitor.py'
+      - '.github/workflows/monitor.yml'
+  schedule:
+    - cron: '3,8,13,18,23,28,33,38,43,48,53,58 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: ur-monitor
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test price boundary
+        run: python3 -m unittest -v
+      - name: Fetch official vacancy data
+        run: python3 monitor.py
+      - name: Report verified results
+        run: |
+          echo '## UR vacancy check' >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~json' >> "$GITHUB_STEP_SUMMARY"
+          cat current.json >> "$GITHUB_STEP_SUMMARY"
+          echo '' >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~' >> "$GITHUB_STEP_SUMMARY"
