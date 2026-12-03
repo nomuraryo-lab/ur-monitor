@@ -23,10 +23,10 @@ def live_check():
         data=fetch(area)
         rows=parse(data,{target})
         print("LIVE named target",target,json.dumps(rows,ensure_ascii=False))
-        # If original rooms are gone, use other currently listed rooms in the same area.
+        # Only evaluate the named controls; unrelated paginated complexes are not controls.
         for d in data:
-            if int(d["roomCount"])<=0: continue
             name="".join(d["danchiNm"].split())
+            if name != target or int(d["roomCount"])<=0: continue
             rows=parse([d],{name})
             for r in rows:
                 match=bool(eligible([r]))
