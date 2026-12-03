@@ -5,11 +5,13 @@ on:
     paths:
       - 'monitor.py'
       - 'test_monitor.py'
+      - 'alert.py'
+      - 'test_alert.py'
       - '.github/workflows/monitor.yml'
   schedule:
-    - cron: '3,8,13,18,23,28,33,38,43,48,53,58 * * * *'
+    - cron: '2-59/5 * * * *'
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: ur-monitor
   cancel-in-progress: false
@@ -18,18 +20,28 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
-      - uses: actions/checkout@v4
-      - name: Test price boundary
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - name: Verify filter and alert behavior
         run: python3 -m unittest -v
-      - name: Live positive and negative control (push only)
-        if: github.event_name == 'push'
-        run: python3 test_monitor.py --live
-      - name: Fetch official vacancy data
-        run: python3 monitor.py
-      - name: Report verified results
+      - name: Fetch official vacancy data and identify changes
+        id: check
+        run: python3 alert.py
+      - name: Persist state before sending notification
         run: |
-          echo '## UR vacancy check' >> "$GITHUB_STEP_SUMMARY"
-          echo '~~~json' >> "$GITHUB_STEP_SUMMARY"
-          cat current.json >> "$GITHUB_STEP_SUMMARY"
-          echo '' >> "$GITHUB_STEP_SUMMARY"
-          echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add monitor-state.json
+          if ! git diff --cached --quiet; then
+            git commit -m 'Update UR monitoring state'
+            git push origin HEAD:main
+          fi
+      - name: New vacancy or API incident - native GitHub email alert
+        if: steps.check.outputs.alert == 'true'
+        run: |
+          echo '::error::New UR vacancy or API incident. See run summary for details.'
+          exit 1
+      - name: Ongoing API incident (already notified)
+        if: steps.check.outputs.error == 'true' && steps.check.outputs.alert != 'true'
+        run: echo '::warning::API check failed again; existing incident already notified. Not a confirmed zero-vacancy result.'
