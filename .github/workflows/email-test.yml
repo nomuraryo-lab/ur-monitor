@@ -1,0 +1,16 @@
+name: UR email notification TEST (intentional failure)
+on:
+  push:
+    paths:
+      - '.github/workflows/email-test.yml'
+permissions:
+  contents: read
+jobs:
+  email-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Intentional test failure - not a real vacancy
+        run: |
+          echo 'TEST ONLY - GitHub email notification check. No real vacancy.'
+          exit 1
