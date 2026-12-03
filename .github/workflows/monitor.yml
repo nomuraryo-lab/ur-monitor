@@ -21,6 +21,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Test price boundary
         run: python3 -m unittest -v
+      - name: Live positive and negative control (push only)
+        if: github.event_name == 'push'
+        run: python3 test_monitor.py --live
       - name: Fetch official vacancy data
         run: python3 monitor.py
       - name: Report verified results
